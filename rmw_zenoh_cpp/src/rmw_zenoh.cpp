@@ -17,12 +17,12 @@
 
 #include <chrono>
 #include <cinttypes>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <mutex>
-#include <new>
-#include <optional>
-#include <string>
 #include <utility>
 
 #include <zenoh.hxx>
@@ -32,7 +32,7 @@
 #include "detail/graph_cache.hpp"
 #include "detail/identifier.hpp"
 #include "detail/liveliness_utils.hpp"
-#include "detail/logging_macros.hpp"
+#include "detail/logging.hpp"
 #include "detail/message_type_support.hpp"
 #include "detail/qos.hpp"
 #include "detail/rmw_context_impl_s.hpp"
@@ -147,9 +147,8 @@ bool rmw_feature_supported(rmw_feature_t feature)
       return true;
     case RMW_MIDDLEWARE_CAN_TAKE_DYNAMIC_MESSAGE:
       return false;
-    default:
-      return false;
   }
+  return false;
 }
 
 //==============================================================================
@@ -827,7 +826,7 @@ rmw_serialize(
   rmw_zenoh_cpp::Cdr ser(buffer);
 
   auto ret = tss.serialize_ros_message(ros_message, ser.get_cdr(), callbacks);
-  serialized_message->buffer_length = data_length;
+  serialized_message->buffer_length = ser.get_serialized_data_length();
   serialized_message->buffer_capacity = data_length;
   return ret == true ? RMW_RET_OK : RMW_RET_ERROR;
 }
@@ -1002,6 +1001,7 @@ rmw_create_subscription(
   rmw_subscription->options = *subscription_options;
   rmw_subscription->can_loan_messages = false;
   rmw_subscription->is_cft_enabled = false;
+  rmw_subscription->is_cft_supported = false;
   rmw_subscription->topic_name = rcutils_strdup(topic_name, *allocator);
   RMW_CHECK_FOR_NULL_WITH_MSG(
     rmw_subscription->topic_name,
@@ -1528,6 +1528,10 @@ rmw_create_client(
   free_rmw_client.cancel();
   free_service_name.cancel();
 
+  TRACETOOLS_TRACEPOINT(
+    rmw_client_init,
+    static_cast<const void *>(rmw_client),
+    client_data->copy_gid().data());
   return rmw_client;
 }
 
@@ -1623,7 +1627,15 @@ rmw_take_response(
   RMW_CHECK_ARGUMENT_FOR_NULL(ros_response, RMW_RET_INVALID_ARGUMENT);
   RMW_CHECK_ARGUMENT_FOR_NULL(request_header, RMW_RET_INVALID_ARGUMENT);
 
-  return client_data->take_response(request_header, ros_response, taken);
+  rmw_ret_t ret = client_data->take_response(request_header, ros_response, taken);
+  TRACETOOLS_TRACEPOINT(
+    rmw_take_response,
+    static_cast<const void *>(client),
+    static_cast<const void *>(ros_response),
+    request_header->request_id.sequence_number,
+    request_header->source_timestamp,
+    *taken);
+  return ret;
 }
 
 //==============================================================================
@@ -1844,10 +1856,18 @@ rmw_take_request(
   RMW_CHECK_ARGUMENT_FOR_NULL(request_header, RMW_RET_INVALID_ARGUMENT);
   RMW_CHECK_ARGUMENT_FOR_NULL(ros_request, RMW_RET_INVALID_ARGUMENT);
 
-  return service_data->take_request(
+  rmw_ret_t ret = service_data->take_request(
     request_header,
     ros_request,
     taken);
+  TRACETOOLS_TRACEPOINT(
+    rmw_take_request,
+    static_cast<const void *>(service),
+    static_cast<const void *>(ros_request),
+    request_header->request_id.writer_guid,
+    request_header->request_id.sequence_number,
+    *taken);
+  return ret;
 }
 
 //==============================================================================
@@ -1856,7 +1876,7 @@ rmw_ret_t
 rmw_send_response(
   const rmw_service_t * service,
   rmw_request_id_t * request_header,
-  void * ros_response)
+  const void * ros_response)
 {
   RMW_CHECK_ARGUMENT_FOR_NULL(service, RMW_RET_INVALID_ARGUMENT);
   RMW_CHECK_ARGUMENT_FOR_NULL(service->data, RMW_RET_INVALID_ARGUMENT);
@@ -2264,7 +2284,7 @@ rmw_wait(
       if (gc == nullptr) {
         continue;
       }
-      if (!gc->detach_condition_and_is_trigger_set()) {
+      if (!gc->detach_condition_and_is_trigger_set(wait_set_data)) {
         // Setting to nullptr lets rcl know that this guard condition is not ready
         guard_conditions->guard_conditions[i] = nullptr;
       } else {
@@ -2287,7 +2307,7 @@ rmw_wait(
         continue;
       }
 
-      if (event_data->detach_condition_and_event_queue_is_empty(zenoh_event_type)) {
+      if (event_data->detach_condition_and_event_queue_is_empty(zenoh_event_type, wait_set_data)) {
         // Setting to nullptr lets rcl know that this subscription is not ready
         events->events[i] = nullptr;
       } else {
@@ -2303,7 +2323,7 @@ rmw_wait(
       if (sub_data == nullptr) {
         continue;
       }
-      if (sub_data->detach_condition_and_queue_is_empty()) {
+      if (sub_data->detach_condition_and_queue_is_empty(wait_set_data)) {
         // Setting to nullptr lets rcl know that this subscription is not ready
         subscriptions->subscribers[i] = nullptr;
       } else {
@@ -2319,7 +2339,7 @@ rmw_wait(
         continue;
       }
 
-      if (serv_data->detach_condition_and_queue_is_empty()) {
+      if (serv_data->detach_condition_and_queue_is_empty(wait_set_data)) {
         // Setting to nullptr lets rcl know that this service is not ready
         services->services[i] = nullptr;
       } else {
@@ -2336,7 +2356,7 @@ rmw_wait(
         continue;
       }
 
-      if (client_data->detach_condition_and_queue_is_empty()) {
+      if (client_data->detach_condition_and_queue_is_empty(wait_set_data)) {
         // Setting to nullptr lets rcl know that this client is not ready
         clients->clients[i] = nullptr;
       } else {
@@ -2652,8 +2672,6 @@ rmw_set_log_severity(rmw_log_severity_t severity)
     case RMW_LOG_SEVERITY_FATAL:
       rmw_zenoh_cpp::Logger::get().set_log_level(RCUTILS_LOG_SEVERITY_FATAL);
       break;
-    default:
-      return RMW_RET_UNSUPPORTED;
   }
   return RMW_RET_OK;
 }

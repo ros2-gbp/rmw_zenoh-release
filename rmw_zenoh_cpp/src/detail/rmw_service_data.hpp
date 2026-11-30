@@ -24,14 +24,13 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <zenoh.hxx>
 
 #include "event.hpp"
 #include "liveliness_utils.hpp"
-#include "message_type_support.hpp"
 #include "service_type_support.hpp"
-#include "type_support_common.hpp"
 #include "zenoh_utils.hpp"
 
 #include "rcutils/allocator.h"
@@ -76,7 +75,7 @@ public:
   // Send a service response.
   rmw_ret_t send_response(
     rmw_request_id_t * request_id,
-    void * ros_response);
+    const void * ros_response);
 
   void set_on_new_request_callback(
     rmw_event_callback_t callback,
@@ -85,7 +84,7 @@ public:
   bool queue_has_data_and_attach_condition_if_not(
     rmw_wait_set_data_t * wait_set_data);
 
-  bool detach_condition_and_queue_is_empty();
+  bool detach_condition_and_queue_is_empty(rmw_wait_set_data_t * wait_set_data);
 
   // Shutdown this ServiceData.
   rmw_ret_t shutdown();
@@ -109,7 +108,7 @@ private:
     std::unique_ptr<RequestTypeSupport> request_type_support,
     std::unique_ptr<ResponseTypeSupport> response_type_support);
 
-  // Internal mutex.
+  // Internal mutex. Lock order: mutex_, then wait_set_data_->condition_mutex.
   mutable std::mutex mutex_;
   // The parent node.
   const rmw_node_t * rmw_node_;
@@ -152,9 +151,10 @@ private:
   // Map to store the sequence_number (as given by the client) -> ZenohQuery
   using SequenceToQuery = std::unordered_map<int64_t, std::unique_ptr<ZenohQuery>>;
   std::unordered_map<size_t, SequenceToQuery> sequence_to_query_map_;
-  // Wait set data.
-  rmw_wait_set_data_t * wait_set_data_;
-  // Data callback manager.
+  // Wait set data. Guarded by mutex_, also while notifying: detach takes mutex_, so the
+  // wait set outlives the notification.
+  std::unordered_set<rmw_wait_set_data_t *> wait_set_data_;
+  // Data callback manager. It runs user code, so never call it with mutex_ held.
   DataCallbackManager data_callback_mgr_;
   // Shutdown flag.
   std::atomic<bool> is_shutdown_;

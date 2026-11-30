@@ -17,7 +17,10 @@
 #include <fastcdr/FastBuffer.h>
 
 #include <array>
-#include <cinttypes>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -30,7 +33,6 @@
 #include "attachment_helpers.hpp"
 #include "cdr.hpp"
 #include "rmw_context_impl_s.hpp"
-#include "message_type_support.hpp"
 #include "logging_macros.hpp"
 #include "qos.hpp"
 
@@ -39,6 +41,8 @@
 #include "rmw/error_handling.h"
 #include "rmw/get_topic_endpoint_info.h"
 #include "rmw/impl/cpp/macros.hpp"
+
+#include "tracetools/tracetools.h"
 
 namespace rmw_zenoh_cpp
 {
@@ -210,7 +214,6 @@ ServiceData::ServiceData(
   response_type_support_impl_(response_type_support_impl),
   request_type_support_(std::move(request_type_support)),
   response_type_support_(std::move(response_type_support)),
-  wait_set_data_(nullptr),
   is_shutdown_(false)
 {
   // Do nothing.
@@ -228,13 +231,13 @@ bool ServiceData::liveliness_is_valid() const
   // The z_check function is now internal in zenoh-1.0.0 so we assume
   // the liveliness token is still initialized as long as this entity has
   // not been shutdown.
-  return !is_shutdown_.load(std::memory_order_acquire);
+  return !is_shutdown();
 }
 
 ///=============================================================================
 void ServiceData::add_new_query(std::unique_ptr<ZenohQuery> query)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::unique_lock<std::mutex> lock(mutex_);
   if (is_shutdown_.load(std::memory_order_acquire)) {
     RMW_ZENOH_LOG_DEBUG_NAMED(
       "rmw_zenoh_cpp",
@@ -259,12 +262,15 @@ void ServiceData::add_new_query(std::unique_ptr<ZenohQuery> query)
   query_queue_.emplace_back(std::move(query));
 
   // Since we added new data, trigger user callback and guard condition if they are available
-  data_callback_mgr_.trigger_callback();
-  if (wait_set_data_ != nullptr) {
-    std::lock_guard<std::mutex> wait_set_lock(wait_set_data_->condition_mutex);
-    wait_set_data_->triggered = true;
-    wait_set_data_->condition_variable.notify_one();
+  // (wait set notified under mutex_, user callback called without it).
+  for (rmw_wait_set_data_t * wait_set_data : wait_set_data_) {
+    std::lock_guard<std::mutex> wait_set_lock(wait_set_data->condition_mutex);
+    wait_set_data->triggered = true;
+    wait_set_data->condition_variable.notify_one();
   }
+
+  lock.unlock();
+  data_callback_mgr_.trigger_callback();
 }
 
 ///=============================================================================
@@ -276,7 +282,7 @@ rmw_ret_t ServiceData::take_request(
   std::lock_guard<std::mutex> lock(mutex_);
   *taken = false;
 
-  if (is_shutdown_.load(std::memory_order_acquire) || query_queue_.empty()) {
+  if (is_shutdown() || query_queue_.empty()) {
     // This tells rcl that the check for a new message was done, but no messages have come in yet.
     return RMW_RET_OK;
   }
@@ -368,10 +374,10 @@ rmw_ret_t ServiceData::take_request(
 ///=============================================================================
 rmw_ret_t ServiceData::send_response(
   rmw_request_id_t * request_id,
-  void * ros_response)
+  const void * ros_response)
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (is_shutdown_.load(std::memory_order_acquire)) {
+  if (is_shutdown()) {
     RMW_ZENOH_LOG_DEBUG_NAMED(
       "rmw_zenoh_cpp",
       "Unable to send response as the service is shutdown."
@@ -449,6 +455,13 @@ rmw_ret_t ServiceData::send_response(
     reinterpret_cast<const uint8_t *>(response_bytes) + data_length);
   zenoh::Bytes payload(std::move(raw_bytes));
 
+  TRACETOOLS_TRACEPOINT(
+    rmw_send_response,
+    static_cast<const void *>(rmw_service_),
+    static_cast<const void *>(ros_response),
+    request_id->writer_guid,
+    request_id->sequence_number,
+    source_timestamp);
   zenoh::ZResult result;
   loaned_query.reply(keyexpr_, std::move(payload), std::move(options), &result);
   if (result != Z_OK) {
@@ -477,7 +490,7 @@ void ServiceData::set_on_new_request_callback(
   rmw_event_callback_t callback,
   const void * user_data)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  // No mutex_ here: data_callback_mgr_ has its own lock.
   data_callback_mgr_.set_callback(user_data, std::move(callback));
 }
 
@@ -489,16 +502,16 @@ bool ServiceData::queue_has_data_and_attach_condition_if_not(
   if (!query_queue_.empty()) {
     return true;
   }
-  wait_set_data_ = wait_set_data;
+  wait_set_data_.insert(wait_set_data);
 
   return false;
 }
 
 ///=============================================================================
-bool ServiceData::detach_condition_and_queue_is_empty()
+bool ServiceData::detach_condition_and_queue_is_empty(rmw_wait_set_data_t * wait_set_data)
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  wait_set_data_ = nullptr;
+  wait_set_data_.erase(wait_set_data);
 
   return query_queue_.empty();
 }

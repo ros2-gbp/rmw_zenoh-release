@@ -17,13 +17,15 @@
 #include <fastcdr/FastBuffer.h>
 
 #include <array>
-#include <cinttypes>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -33,7 +35,6 @@
 #include "cdr.hpp"
 #include "liveliness_utils.hpp"
 #include "logging_macros.hpp"
-#include "message_type_support.hpp"
 #include "qos.hpp"
 #include "rmw_context_impl_s.hpp"
 
@@ -42,6 +43,8 @@
 #include "rmw/error_handling.h"
 #include "rmw/get_topic_endpoint_info.h"
 #include "rmw/impl/cpp/macros.hpp"
+
+#include "tracetools/tracetools.h"
 
 namespace rmw_zenoh_cpp
 {
@@ -184,7 +187,6 @@ ClientData::ClientData(
   response_type_support_impl_(response_type_support_impl),
   request_type_support_(request_type_support),
   response_type_support_(response_type_support),
-  wait_set_data_(nullptr),
   sequence_number_(1),
   is_shutdown_(false),
   initialized_(false)
@@ -229,7 +231,7 @@ std::array<uint8_t, RMW_GID_STORAGE_SIZE> ClientData::copy_gid() const
 ///=============================================================================
 void ClientData::add_new_reply(std::unique_ptr<ZenohReply> reply)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::unique_lock<std::mutex> lock(mutex_);
   const rmw_qos_profile_t adapted_qos_profile =
     entity_->topic_info().value().qos_;
   if (adapted_qos_profile.history != RMW_QOS_POLICY_HISTORY_KEEP_ALL &&
@@ -247,12 +249,15 @@ void ClientData::add_new_reply(std::unique_ptr<ZenohReply> reply)
   reply_queue_.emplace_back(std::move(reply));
 
   // Since we added new data, trigger user callback and guard condition if they are available
-  data_callback_mgr_.trigger_callback();
-  if (wait_set_data_ != nullptr) {
-    std::lock_guard<std::mutex> wait_set_lock(wait_set_data_->condition_mutex);
-    wait_set_data_->triggered = true;
-    wait_set_data_->condition_variable.notify_one();
+  // (wait set notified under mutex_, user callback called without it).
+  for (rmw_wait_set_data_t * wait_set_data : wait_set_data_) {
+    std::lock_guard<std::mutex> wait_set_lock(wait_set_data->condition_mutex);
+    wait_set_data->triggered = true;
+    wait_set_data->condition_variable.notify_one();
   }
+
+  lock.unlock();
+  data_callback_mgr_.trigger_callback();
 }
 
 ///=============================================================================
@@ -380,6 +385,12 @@ rmw_ret_t ClientData::send_request(
   size_t data_length = ser.get_serialized_data_length();
   *sequence_id = sequence_number_++;
 
+  TRACETOOLS_TRACEPOINT(
+    rmw_send_request,
+    static_cast<const void *>(rmw_client_),
+    static_cast<const void *>(ros_request),
+    *sequence_id);
+
   // Send request
   auto opts = zenoh::Querier::GetOptions::create_default();
   int64_t source_timestamp = rmw_zenoh_cpp::get_system_time_in_ns();
@@ -472,7 +483,7 @@ void ClientData::set_on_new_response_callback(
   rmw_event_callback_t callback,
   const void * user_data)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  // No mutex_ here: data_callback_mgr_ has its own lock.
   data_callback_mgr_.set_callback(user_data, std::move(callback));
 }
 
@@ -484,16 +495,16 @@ bool ClientData::queue_has_data_and_attach_condition_if_not(
   if (!reply_queue_.empty()) {
     return true;
   }
-  wait_set_data_ = wait_set_data;
+  wait_set_data_.insert(wait_set_data);
 
   return false;
 }
 
 ///=============================================================================
-bool ClientData::detach_condition_and_queue_is_empty()
+bool ClientData::detach_condition_and_queue_is_empty(rmw_wait_set_data_t * wait_set_data)
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  wait_set_data_ = nullptr;
+  wait_set_data_.erase(wait_set_data);
 
   return reply_queue_.empty();
 }

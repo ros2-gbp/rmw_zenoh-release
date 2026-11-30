@@ -2,77 +2,81 @@
 Changelog for package zenoh_security_tools
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-0.2.13 (2026-11-03)
+0.14.2 (2026-11-30)
 -------------------
 
-0.2.12 (2026-10-06)
+0.14.1 (2026-11-03)
 -------------------
 
-0.2.11 (2026-09-11)
+0.14.0 (2026-10-06)
 -------------------
+* Use the SPDX identifier Apache-2.0 in package.xml license tags (`#1073 <https://github.com/ros2/rmw_zenoh/issues/1073>`_)
+* Contributors: Michael Carroll
 
-0.2.10 (2026-07-22)
+0.13.0 (2026-09-11)
 -------------------
-* finish some TODOs. (`#904 <https://github.com/ros2/rmw_zenoh/issues/904>`_)
-* Contributors: Tomoya Fujita, Alejandro Hernandez Cordero, mergify[bot]
-
-0.2.9 (2025-11-12)
-------------------
-
-0.2.8 (2025-10-05)
-------------------
-* Fix commands in zenoh_security_tools README (`#816 <https://github.com/ros2/rmw_zenoh/issues/816>`_)
-* Revert "fix: handle missing enclaves_dir argument for zenoh_security_tools" (`#807 <https://github.com/ros2/rmw_zenoh/issues/807>`_)
-* Correct a description error in the zenoh_security_tools README (`#794 <https://github.com/ros2/rmw_zenoh/issues/794>`_)
-* fix: handle missing enclaves_dir argument for zenoh_security_tools (`#791 <https://github.com/ros2/rmw_zenoh/issues/791>`_)
-* Contributors: Barry Xu, Christophe Bedard, Yadunund
-i
-0.2.7 (2025-09-10)
-------------------
-* SROS: add ACL rules for TRANSIENT_LOCAL pub/sub (fix `#753 <https://github.com/ros2/rmw_zenoh/issues/753>`_) (`#781 <https://github.com/ros2/rmw_zenoh/issues/781>`_)
-* Fix handling of enclave path in zenoh_security_tools (`#772 <https://github.com/ros2/rmw_zenoh/issues/772>`_)
-* Contributors: Julien Enoch, Yadunund
-
-0.2.6 (2025-08-21)
-------------------
-
-0.2.5 (2025-06-18)
-------------------
-* Add zenoh_security_tools (`#661 <https://github.com/ros2/rmw_zenoh/issues/661>`_)
+* Granular rclcpp/rclcpp.gpp and include what you use (`#1043 <https://github.com/ros2/rmw_zenoh/issues/1043>`_)
 * Contributors: Alejandro Hernández Cordero
 
-0.2.4 (2025-04-20)
-------------------
-* Revert "Add zenoh_security_tools (`#595 <https://github.com/ros2/rmw_zenoh/issues/595>`_) (`#609 <https://github.com/ros2/rmw_zenoh/issues/609>`_)" (`#611 <https://github.com/ros2/rmw_zenoh/issues/611>`_)
-  This reverts commit aa23ecd91ee455bc6a529fb3cde0b77a8ba39911.
-* Add zenoh_security_tools (`#595 <https://github.com/ros2/rmw_zenoh/issues/595>`_) (`#609 <https://github.com/ros2/rmw_zenoh/issues/609>`_)
-  * Added zenoh_security_configuration_tools package written in cpp
-  * Added domain id
-  * Update policy_parser to use nlohmann_json.hpp
-  Since we have the dependency now via `#583 <https://github.com/ros2/rmw_zenoh/issues/583>`_, this is a potential
-  improvement to the current string concatenation.
-  * Further json changes
-  * Refactor package to zenoh_security_tools
-  * Inject certificates if enclaves provided
-  * Replace existing endpoints with tls instead of hardcoded changes
-  * Update README.md
-  * Also generate router config with security
-  * Drop CLI11 dependency
-  ---------
-  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
-  Co-authored-by: Michael Carroll <mjcarroll@intrinsic.ai>
-  (cherry picked from commit 1dca3c35ba4616827db18c8a4658c259fa982144)
-  Co-authored-by: yadunund <yadunund@gmail.com>
-* Contributors: mergify[bot], yadunund
+0.12.0 (2026-07-22)
+-------------------
+* publish-deny topic correctly denied (`#1007 <https://github.com/ros2/rmw_zenoh/issues/1007>`_)
+* use C++ 20 in default. (`#1006 <https://github.com/ros2/rmw_zenoh/issues/1006>`_)
+* Contributors: Alejandro Hernandez Cordero, Tomoya Fujita
 
-0.2.3 (2025-03-20)
+0.11.0 (2026-05-07)
+-------------------
+
+0.10.3 (2026-04-14)
+-------------------
+
+* Address outstanding TODO items (`#896 <https://github.com/ros2/rmw_zenoh/issues/896>`_)
+
+* Contributors: Tomoya Fujita
+
+0.10.2 (2025-11-18)
+-------------------
+
+0.10.1 (2025-11-12)
+-------------------
+
+0.10.0 (2025-10-04)
+-------------------
+* Removed tinyxml2_vendor dependency (`#829 <https://github.com/ros2/rmw_zenoh/issues/829>`_)
+* Fix commands in zenoh_security_tools README (`#814 <https://github.com/ros2/rmw_zenoh/issues/814>`_)
+* Revert "fix: handle missing enclaves_dir argument for zenoh_security_tools (#…" (`#802 <https://github.com/ros2/rmw_zenoh/issues/802>`_)
+* Correct a description error in the zenoh_security_tools README (`#789 <https://github.com/ros2/rmw_zenoh/issues/789>`_)
+* fix: handle missing enclaves_dir argument for zenoh_security_tools (`#788 <https://github.com/ros2/rmw_zenoh/issues/788>`_)
+* Contributors: Alejandro Hernández Cordero, Barry Xu, Christophe Bedard, Yadunund
+
+0.9.1 (2025-09-10)
+------------------
+* SROS: add ACL rules for TRANSIENT_LOCAL pub/sub (fix `#753 <https://github.com/ros2/rmw_zenoh/issues/753>`_) (`#779 <https://github.com/ros2/rmw_zenoh/issues/779>`_)
+* Fix handling of enclave path in zenoh_security_tools (`#770 <https://github.com/ros2/rmw_zenoh/issues/770>`_)
+* Contributors: Julien Enoch, Yadunund
+
+0.9.0 (2025-08-21)
 ------------------
 
-0.2.2 (2025-02-19)
+0.8.2 (2025-07-29)
 ------------------
 
-0.2.1 (2025-02-04)
+0.8.1 (2025-07-01)
 ------------------
 
-0.2.0 (2025-01-02)
+0.8.0 (2025-06-18)
 ------------------
+
+0.7.1 (2025-05-19)
+------------------
+* Update CMakeLists.txt (`#617 <https://github.com/ros2/rmw_zenoh/issues/617>`_)
+* Fix warning on Windows (`#615 <https://github.com/ros2/rmw_zenoh/issues/615>`_)
+* Contributors: Alejandro Hernández Cordero, mosfet80
+
+0.7.0 (2025-04-24)
+------------------
+
+0.6.0 (2025-04-18)
+------------------
+* Add zenoh_security_tools (`#595 <https://github.com/ros2/rmw_zenoh/issues/595>`_)
+* Contributors: yadunund
