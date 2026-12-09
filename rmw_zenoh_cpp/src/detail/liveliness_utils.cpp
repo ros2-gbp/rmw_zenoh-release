@@ -15,17 +15,12 @@
 #include "liveliness_utils.hpp"
 
 #include <algorithm>
-#include <array>
-#include <cerrno>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
 #include <functional>
 #include <limits>
-#include <memory>
 #include <optional>
+#include <random>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -41,7 +36,6 @@
 #include "rcpputils/scope_exit.hpp"
 
 #include "rmw/error_handling.h"
-#include "rmw/qos_profiles.h"
 
 namespace rmw_zenoh_cpp
 {
@@ -428,9 +422,7 @@ std::string qos_to_keyexpr(const rmw_qos_profile_t & qos)
 std::optional<rmw_qos_profile_t> keyexpr_to_qos(const std::string & keyexpr)
 {
   const rmw_qos_profile_t & default_qos = QoS::get().default_qos();
-  // Start from a fully initialized profile: fields that are not encoded in the keyexpr
-  // (e.g. avoid_ros_namespace_conventions) must not be left indeterminate.
-  rmw_qos_profile_t qos = rmw_qos_profile_unknown;
+  rmw_qos_profile_t qos;
 
   const std::vector<std::string> parts = split_keyexpr(keyexpr, QOS_DELIMITER);
   if (parts.size() < 6) {

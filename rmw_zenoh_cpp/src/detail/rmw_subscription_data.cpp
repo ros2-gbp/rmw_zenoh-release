@@ -17,26 +17,22 @@
 #include <fastcdr/FastBuffer.h>
 
 #include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
+#include <cinttypes>
 #include <cstring>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <mutex>
-#include <optional>
-#include <set>
 #include <sstream>
 #include <string>
-#include <unordered_map>
 #include <utility>
-#include <vector>
+#include <variant>
 
 #include "attachment_helpers.hpp"
 #include "cdr.hpp"
 
 #include "rosidl_buffer_backend_registry/backend_utils.hpp"
+#include "buffer_backend_context.hpp"
 #include "buffer_endpoint_helpers.hpp"
 #include "identifier.hpp"
 #include "rmw_context_impl_s.hpp"
@@ -1057,14 +1053,6 @@ rmw_ret_t SubscriptionData::take_serialized_message(
     RMW_ZENOH_LOG_DEBUG_NAMED(
       "rmw_zenoh_cpp",
       "SubscriptionData not able to get slice data");
-    return RMW_RET_ERROR;
-  }
-  // Messages received on an endpoint key carry buffer descriptors, which cannot be returned as
-  // serialized bytes.
-  if (msg_data->endpoint_info.has_value()) {
-    RMW_SET_ERROR_MSG(
-      "cannot take a serialized message received through a non-CPU buffer backend, "
-      "set acceptable_buffer_backends to 'cpu' to take serialized messages");
     return RMW_RET_ERROR;
   }
   if (serialized_message->buffer_capacity < payload_data.size()) {
