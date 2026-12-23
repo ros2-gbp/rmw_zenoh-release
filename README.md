@@ -1,3 +1,32 @@
+## rmw_zenoh (rolling) - 0.14.3-1
+
+The packages in the `rmw_zenoh` repository were released into the `rolling` distro by running `/usr/bin/bloom-release -r rolling -t rolling -y --no-web --override-release-repository-push-url https://github.com/ros2-gbp/rmw_zenoh-release.git rmw_zenoh` on `Wed, 23 Dec 2026 19:15:15 -0000`
+
+These packages were released:
+- `rmw_zenoh_cpp`
+- `zenoh_cpp_vendor`
+- `zenoh_security_tools`
+
+These packages were explicitly ignored:
+- `test_rmw_zenoh_cpp`
+
+Version of package(s) in repository `rmw_zenoh`:
+
+- upstream repository: https://github.com/ros2/rmw_zenoh.git
+- release repository: https://github.com/ros2-gbp/rmw_zenoh-release.git
+- rosdistro version: `0.14.2-1`
+- old version: `0.14.2-1`
+- new version: `0.14.3-1`
+
+Versions of tools used:
+
+- bloom version: `0.14.4`
+- catkin_pkg version: `1.1.1`
+- rosdep version: `0.27.0`
+- rosdistro version: `1.1.0`
+- vcstools version: `0.1.42`
+
+
 ## rmw_zenoh (lyrical) - 0.10.10-1
 
 The packages in the `rmw_zenoh` repository were released into the `lyrical` distro by running `/usr/bin/bloom-release -r lyrical -t lyrical -y --no-web rmw_zenoh` on `Wed, 23 Dec 2026 18:17:59 -0000`
