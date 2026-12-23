@@ -30,9 +30,7 @@
 
 #include "event.hpp"
 #include "liveliness_utils.hpp"
-#include "message_type_support.hpp"
 #include "service_type_support.hpp"
-#include "type_support_common.hpp"
 #include "zenoh_utils.hpp"
 
 #include "rcutils/allocator.h"
@@ -77,7 +75,7 @@ public:
   // Send a service response.
   rmw_ret_t send_response(
     rmw_request_id_t * request_id,
-    void * ros_response);
+    const void * ros_response);
 
   void set_on_new_request_callback(
     rmw_event_callback_t callback,

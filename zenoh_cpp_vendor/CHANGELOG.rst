@@ -2,9 +2,10 @@
 Changelog for package zenoh_cpp_vendor
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-0.10.10 (2026-12-23)
---------------------
-* Allow enabling additional zenoh-c features (`#1122 <https://github.com/ros2/rmw_zenoh/issues/1122>`_) (`#1123 <https://github.com/ros2/rmw_zenoh/issues/1123>`_)
+0.14.3 (2026-12-23)
+-------------------
+* Allow enabling additional zenoh-c features (`#1122 <https://github.com/ros2/rmw_zenoh/issues/1122>`_)
+  * Allow enabling additional zenoh-c features
   ZENOHC_CARGO_FLAGS is set with a plain set(), which hides any value
   passed with -D, so the override documented in the README has no effect.
   Add a ZENOHC_EXTRA_FEATURES cache variable, appended to the default
@@ -12,32 +13,37 @@ Changelog for package zenoh_cpp_vendor
   same name, else it is empty, which keeps the current build. For example
   -DZENOHC_EXTRA_FEATURES=stats enables the zenoh statistics in the admin
   space without repeating the default features.
+  * Address review: trim ZENOHC_EXTRA_FEATURES handling
   Drop the environment variable default (only read on the first
   configure), the STRIP (cargo ignores the trailing space), the status
   message (zenoh-c already prints ZENOHC_CARGO_FLAGS) and the extra
   comment. Update the README note accordingly.
-  (cherry picked from commit 040f84f551f8eb4c5c9efb2603fc032b38e5a5bb)
-  Co-authored-by: Patrick Roncagliolo <ronca.pat@gmail.com>
-* Contributors: mergify[bot]
+  ---------
+* Contributors: Patrick Roncagliolo
 
-0.10.9 (2026-12-08)
+0.14.2 (2026-11-30)
 -------------------
 
-0.10.8 (2026-11-03)
+0.14.1 (2026-11-03)
 -------------------
 
-0.10.7 (2026-10-06)
+0.14.0 (2026-10-06)
 -------------------
-* Bump zenoh to 1.10.1 + extra fixes (commit 9fcd9cb) (`#1069 <https://github.com/ros2/rmw_zenoh/issues/1069>`_)
-* Contributors: Julien Enoch
+* Use the SPDX identifier Apache-2.0 in package.xml license tags (`#1073 <https://github.com/ros2/rmw_zenoh/issues/1073>`_)
+* Bump zenoh to 1.10.1 + extra fixes (commit 9fcd9cb) (`#1068 <https://github.com/ros2/rmw_zenoh/issues/1068>`_)
+* Contributors: Julien Enoch, Michael Carroll
 
-0.10.6 (2026-09-11)
+0.13.0 (2026-09-11)
 -------------------
+* Silence informational zenoh-c build-script warnings (`#1047 <https://github.com/ros2/rmw_zenoh/issues/1047>`_)
+* Contributors: Michael Carroll
 
-0.10.5 (2026-07-22)
+0.12.0 (2026-07-22)
 -------------------
+* use C++ 20 in default. (`#1006 <https://github.com/ros2/rmw_zenoh/issues/1006>`_)
+* Contributors: Alejandro Hernandez Cordero, Tomoya Fujita
 
-0.10.4 (2026-04-30)
+0.11.0 (2026-05-07)
 -------------------
 * Use zenoh-cpp 481b71b fixing build with MSVC 2022 in C++20 mode (`#969 <https://github.com/ros2/rmw_zenoh/issues/969>`_)
 * Contributors: Julien Enoch
